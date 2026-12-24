@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SilbercueSwiftCore
 
@@ -276,5 +277,19 @@ struct MismatchWarningTests {
         let warning = await manager.mismatchWarning(targetUDID: simA)
         // No mismatch because no OTHER client is healthy
         #expect(warning == nil)
+    }
+}
+
+// MARK: - Runner Launch Environment
+
+@Suite("WDA runner launch environment")
+struct WDARunnerLaunchEnvironmentTests {
+
+    @Test("simctl launch gets the port and an existing XCTest.framework search path")
+    func launchEnvironmentPointsToXCTest() async throws {
+        let env = await WDAClient.runnerLaunchEnvironment(port: 8103)
+        #expect(env["SIMCTL_CHILD_USE_PORT"] == "8103")
+        let frameworks = try #require(env["SIMCTL_CHILD_DYLD_FRAMEWORK_PATH"])
+        #expect(FileManager.default.fileExists(atPath: frameworks + "/XCTest.framework"))
     }
 }

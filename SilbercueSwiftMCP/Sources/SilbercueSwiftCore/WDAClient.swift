@@ -180,7 +180,11 @@ public actor WDAClient {
         try await Task.sleep(nanoseconds: 1_000_000_000) // 1s
 
         // Relaunch WDA with explicit timeout
-        let result = try await Shell.xcrun(timeout: 10, "simctl", "launch", simulator, bid)
+        let result = try await Shell.run(
+            "/usr/bin/xcrun", arguments: ["simctl", "launch", simulator, bid],
+            environment: await Self.runnerLaunchEnvironment(port: port),
+            timeout: 10
+        )
         guard result.succeeded else {
             throw WDAError.wdaRestart("Failed to restart \(backend.displayName): \(result.stderr)")
         }
@@ -196,9 +200,24 @@ public actor WDAClient {
         throw WDAError.wdaRestart("\(backend.displayName) did not become ready within 10s after restart")
     }
 
-    /// Kill any process holding the given port to prevent binding conflicts.
+    /// Environment for launching an xctrunner via simctl instead of xcodebuild.
+    /// Recent Xcode versions no longer embed XCTest.framework in simulator runners, so without
+    /// these search paths dyld aborts at launch ("Library not loaded: @rpath/XCTest.framework").
+    static func runnerLaunchEnvironment(port: UInt16) async -> [String: String] {
+        var env = ["SIMCTL_CHILD_USE_PORT": "\(port)"]
+        if let result = try? await Shell.run("/usr/bin/xcode-select", arguments: ["-p"], timeout: 5),
+           result.succeeded, !result.stdout.isEmpty {
+            let platform = result.stdout + "/Platforms/iPhoneSimulator.platform/Developer"
+            env["SIMCTL_CHILD_DYLD_FRAMEWORK_PATH"] = platform + "/Library/Frameworks"
+            env["SIMCTL_CHILD_DYLD_LIBRARY_PATH"] = platform + "/usr/lib"
+        }
+        return env
+    }
+
+    /// Kill the process listening on the given port to prevent binding conflicts.
+    /// LISTEN only: a plain port match also returns connected clients, i.e. this MCP server itself.
     private func cleanupPort(_ port: UInt16) async {
-        if let result = try? await Shell.run("/usr/bin/lsof", arguments: ["-ti", ":\(port)"], timeout: 5),
+        if let result = try? await Shell.run("/usr/bin/lsof", arguments: ["-ti", "tcp:\(port)", "-sTCP:LISTEN"], timeout: 5),
            result.succeeded, !result.stdout.isEmpty {
             for pidStr in result.stdout.split(separator: "\n") {
                 if let pid = Int32(pidStr.trimmingCharacters(in: .whitespaces)) {
@@ -311,13 +330,13 @@ public actor WDAClient {
             "-xctestrun", xctestrun,
             "-destination", "id=\(udid)",
         ]
-        // Pass USE_PORT so SilbercueWDATest reads the port from environment.
-        // xcodebuild propagates process env to the test runner (Appium-proven pattern).
+        // SilbercueWDATest reads USE_PORT. xcodebuild only forwards variables prefixed with
+        // TEST_RUNNER_ (prefix stripped) — a plain USE_PORT never reaches the runner.
         let deployPort = port
         deployTask = Task.detached {
             _ = try? await Shell.run(
                 "/usr/bin/xcrun", arguments: testArgs,
-                environment: ["USE_PORT": "\(deployPort)"],
+                environment: ["TEST_RUNNER_USE_PORT": "\(deployPort)"],
                 timeout: 3600
             )
         }
@@ -379,19 +398,23 @@ public actor WDAClient {
     }
 
     /// Health-check with auto-restart and fallback chain.
-    /// Always tries in fixed order: healthy? → restart current → deploy SilbercueWDA → fallback Original WDA.
+    /// Always tries in fixed order: healthy? → deploy SilbercueWDA → fallback Original WDA.
+    /// SilbercueWDA is always redeployed, never relaunched: a relaunch would keep running
+    /// whatever outdated runner is still installed on the simulator.
     /// H1 fix: Backend state is only updated AFTER confirming which backend is actually running.
     public func ensureWDARunning(simulator: String? = nil) async throws {
         let simulator = simulator ?? udid ?? "booted"
         // 1. Already healthy? Done — whatever backend is active, it works.
         if await isHealthy() { return }
 
-        // 2. Try restarting current backend
-        do {
-            try await restartWDA(simulator: simulator)
-            return
-        } catch {
-            // Restart failed, continue with fallback chain
+        // 2. Original WDA was active → try relaunching it (we can't build it ourselves)
+        if backend == .originalWDA {
+            do {
+                try await restartWDA(simulator: simulator)
+                return
+            } catch {
+                // Restart failed, continue with fallback chain
+            }
         }
 
         // 3. Always try SilbercueWDA deploy (preferred backend)

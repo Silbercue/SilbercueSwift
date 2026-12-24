@@ -165,8 +165,16 @@ private struct Router: HTTPHandler {
         wda.beginCommand()
         defer { wda.endCommand() }
 
+        // Only session commands drive XCUITest — /status must not swallow their issues.
+        let isSessionCommand = parts.first == "session"
+        if isSessionCommand { XCTestIssueBox.shared.take() }
+
         do {
-            return try await route(request, parts: parts)
+            let response = try await route(request, parts: parts)
+            if isSessionCommand, let issue = XCTestIssueBox.shared.take() {
+                return wda.errorResponse(500, "XCTEST_FAILURE", issue)
+            }
+            return response
         } catch let error as SilbercueWDAError {
             return wda.errorResponse(error.httpStatus, error.code, error.message)
         } catch {

@@ -285,7 +285,9 @@ final class XCUIBridge {
 
         switch strategy {
         case "accessibility id":
-            return app.descendants(matching: .any)[value]
+            // firstMatch: a SwiftUI/UIKit button and its label often share the same name.
+            // The plain subscript fails on .frame/.label when more than one element matches.
+            return app.descendants(matching: .any).matching(identifier: value).firstMatch
         case "class name":
             let type = xcuiElementType(from: value)
             return app.descendants(matching: type).firstMatch
