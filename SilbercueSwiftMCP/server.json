@@ -8,12 +8,12 @@
     "url": "https://github.com/silbercue/SilbercueSwift",
     "source": "github"
   },
-  "version": "3.6.3",
+  "version": "3.6.4",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/silbercue/SilbercueSwift/releases/download/v3.6.3/silbercueswift-v3.6.3.mcpb",
-      "fileSha256": "3580828aac42aca3b6c4cb418c064ad48d5e605444206ce2dde1fa11be075143",
+      "identifier": "https://github.com/silbercue/SilbercueSwift/releases/download/v3.6.4/silbercueswift-v3.6.4.mcpb",
+      "fileSha256": "PLACEHOLDER",
       "transport": {
         "type": "stdio"
       }
