@@ -90,7 +90,9 @@ SWIFT
 
 echo "Building release..."
 cd "$MCP_DIR"
-swift build -c release 2>&1
+# native: the Swift Build system (default since Xcode 27) links SilbercueSwiftCore twice here
+# (once directly, once via Pro) and fails with duplicate symbols.
+swift build -c release --build-system native 2>&1
 
 BINARY="$MCP_DIR/.build/release/SilbercueSwift"
 if [[ -f "$BINARY" ]]; then
