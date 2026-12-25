@@ -2,18 +2,18 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Silbercue/silbercueswift",
   "title": "SilbercueSwift — iOS MCP Server",
-  "description": "iOS MCP server: 49 tools free (58 with Pro), xcresult parsing, WDA UI automation, fast screenshots.",
+  "description": "iOS MCP server: 58 free tools, xcresult parsing, WDA UI automation, fast screenshots.",
   "websiteUrl": "https://second-truth.com/",
   "repository": {
     "url": "https://github.com/silbercue/SilbercueSwift",
     "source": "github"
   },
-  "version": "3.6.4",
+  "version": "3.6.5",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/silbercue/SilbercueSwift/releases/download/v3.6.4/silbercueswift-v3.6.4.mcpb",
-      "fileSha256": "7b64f4ee048c17e0c8e8ab52c3eaf6f420a1e74e2f281b57b914795c6f33bcb0",
+      "identifier": "https://github.com/silbercue/SilbercueSwift/releases/download/v3.6.5/silbercueswift-v3.6.5.mcpb",
+      "fileSha256": "PLACEHOLDER",
       "transport": {
         "type": "stdio"
       }

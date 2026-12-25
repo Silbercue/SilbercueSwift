@@ -52,7 +52,6 @@ SilbercueSwift/
 2. Register it in `ToolRegistry.swift`:
    - Add to the tool group in `allTools()`
    - Add a `case` in `dispatch()`
-   - If Pro-only: add the tool name to `proOnlyTools`
 3. Update `README.md` with the tool description
 
 ## Reporting issues

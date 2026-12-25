@@ -1,8 +1,7 @@
 # SilbercueSwift
 
 [![GitHub Release](https://img.shields.io/github/v/release/silbercue/SilbercueSwift)](https://github.com/silbercue/SilbercueSwift/releases)
-[![Free — 49 tools](https://img.shields.io/badge/Free-49_tools-brightgreen)](https://github.com/silbercue/SilbercueSwift#free-vs-pro)
-[![Pro available](https://img.shields.io/badge/Pro-58_tools-blueviolet)](https://buy.polar.sh/polar_cl_tfgJc6diWXZBODr4AG8nnl1oYPI9rJJCjuoFy0y63lJ)
+[![58 tools, free](https://img.shields.io/badge/58_tools-free-brightgreen)](#58-tools-in-14-categories)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-published-green)](https://registry.modelcontextprotocol.io)
 [![Platform](https://img.shields.io/badge/platform-macOS_13%2B-blue)]()
@@ -28,10 +27,10 @@ SilbercueSwift fixes this. It parses `.xcresult` bundles — the same structured
 
 | What you get | XcodeBuildMCP | Appium-MCP | iosef | SilbercueSwift |
 |---|---|---|---|---|
-| Screenshot latency | ~1127ms | ~77ms | ~83ms | **~316ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **~15ms**, 75x) |
-| View hierarchy | ~259ms | ~938ms | ~44ms | **~31ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **~5ms**) |
-| Find element | — | 76ms | 50ms | **31ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **<1ms** + auto-scroll) |
-| Tap (coordinates) | 235ms | 470ms | 48ms | **16ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **4ms**) |
+| Screenshot latency | ~1127ms | ~77ms | ~83ms | **~15ms** (75x) |
+| View hierarchy | ~259ms | ~938ms | ~44ms | **~5ms** |
+| Find element | — | 76ms | 50ms | **<1ms** + auto-scroll |
+| Tap (coordinates) | 235ms | 470ms | 48ms | **4ms** |
 | Swipe | 1284ms | 2685ms | 262ms | **~250ms** |
 | Build for simulator | Yes | — | — | **Yes** |
 | Build + Run in one call | Yes (sequential) | — | — | **Yes (parallel, ~9s faster)** |
@@ -42,24 +41,24 @@ SilbercueSwift fixes this. It parses `.xcresult` bundles — the same structured
 | Navigate (find + tap + verify) | — | — | — | **1 call (~380ms)** |
 | Double tap | — | — | — | **~60ms** |
 | Drag & drop | — | Coordinates only (3 calls) | — | **Element-to-element (1 call)** |
-| Scroll to element | — | Manual swipe loop | — | **SmartScroll (1 call)** <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
-| Alert handling | — | Single alert | — | **3-tier search + batch accept_all** <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
+| Scroll to element | — | Manual swipe loop | — | **SmartScroll (1 call)** |
+| Alert handling | — | Single alert | — | **3-tier search + batch accept_all** |
 | iOS 18 ContactsUI dialog | — | — | — | **Supported** |
 | Batch UI automation | — | — | — | **run_plan: multi-step plans with adaptive decisions** |
-| Log filtering | Subsystem only | — | Partial | **Topic-filtered: 90% fewer tokens** <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
+| Log filtering | Subsystem only | — | Partial | **Topic-filtered: 90% fewer tokens** |
 | Console log per failed test | — | — | — | **Optional** |
 | Wait for log pattern | — | — | — | **Regex + timeout** |
-| Visual regression | — | — | — | **Baseline + pixel diff** <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
-| Multi-device check | — | — | — | **Dark Mode, Landscape, iPad** <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
+| Visual regression | — | — | — | **Baseline + pixel diff** |
+| Multi-device check | — | — | — | **Dark Mode, Landscape, iPad** |
 | Cross-platform (Android) | — | Yes | — | — |
 | Tools | 77 (Rust) | 61 (Node.js + Appium) | 15 (Swift) | **58 (Native Swift, 8.5MB)** |
 | Cold start | ~400ms | ~1000ms | ~100ms | **~50ms** |
 
 ### Where SilbercueSwift really shines
 
-> ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Screenshots up to 75x faster** — ~316ms (<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> ~15ms)
+> ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Screenshots up to 75x faster** — ~15ms
 
-Free tier screenshots (~316ms) are faster than XcodeBuildMCP (~1127ms) and most alternatives. Pro brings latency down to ~15ms — 5x faster than Appium, 75x faster than XcodeBuildMCP. Agents can take screenshots freely without penalty at either tier.
+Screenshots take ~15ms — 5x faster than Appium, 75x faster than XcodeBuildMCP. If the fast path is unavailable, the server falls back to simctl (~316ms). Agents can take screenshots freely without penalty.
 
 > ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Structured test results from xcresult bundles** — zero guesswork on failures
 
@@ -69,25 +68,25 @@ When a test fails, the agent gets the error message, the exact file:line, a scre
 
 `brew install silbercue/silbercue/silbercueswift` — done. 8.5MB native Swift binary. No Node.js, no npm, no Appium server, no Python, no Java, no Rust toolchain. Cold start in ~50ms. The fastest way to get an iOS MCP server running.
 
-> ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Agent reads only what matters — 90% fewer tokens, zero wasted calls** (topic filtering <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">)
+> ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Agent reads only what matters — 90% fewer tokens, zero wasted calls**
 
-Free tier already strips noise: 15 known noise processes are excluded at capture time, and duplicate lines are collapsed (79% I/O reduction). Pro adds topic filtering — `read_logs` categorizes lines into 8 topics and shows only app + crashes by default, with a menu: `network(87) lifecycle(12) springboard(8)`. The agent opens specific topics in one call — no guessing, no iteration.
+15 known noise processes are excluded at capture time, and duplicate lines are collapsed (79% I/O reduction). `read_logs` categorizes lines into 8 topics and shows only app + crashes by default, with a menu: `network(87) lifecycle(12) springboard(8)`. The agent opens specific topics in one call — no guessing, no iteration.
 
-> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **One call to dismiss all permission dialogs** — 3 alerts in 1 roundtrip <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">
+> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **One call to dismiss all permission dialogs** — 3 alerts in 1 roundtrip
 
-Every app shows 2–3 permission dialogs on first launch. Other servers require the agent to screenshot → find button → click, per dialog. `handle_alert(action: "accept_all")` clears them all in a single call, searching across SpringBoard, ContactsUI, and the active app. Free tier handles alerts individually with `accept` / `dismiss`.
+Every app shows 2–3 permission dialogs on first launch. Other servers require the agent to screenshot → find button → click, per dialog. `handle_alert(action: "accept_all")` clears them all in a single call, searching across SpringBoard, ContactsUI, and the active app.
 
-> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **Drag & drop with element IDs** — 1 call instead of 3 <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">
+> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **Drag & drop with element IDs** — 1 call instead of 3
 
 "Drag item A above item B" is a single call: `drag_and_drop(source_element: "el-0", target_element: "el-1")`. The competition only supports raw coordinates, forcing the agent to find both elements, extract their frames, and build a W3C Actions sequence — 3 calls minimum.
 
-> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **Auto-scroll to off-screen elements** — no more manual swipe loops <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">
+> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **Auto-scroll to off-screen elements** — no more manual swipe loops
 
 `find_element(using: "accessibility id", value: "Save", scroll: true)` scrolls automatically until the element appears. SmartScroll handles UIKit, SwiftUI, and lazy-loaded lists — no guessing scroll direction.
 
-> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **View hierarchy in ~31ms (Free) / ~5ms (Pro)** — up to 188x faster element inspection
+> ![strong](https://img.shields.io/badge/strong-%23C0C0C0?style=flat-square) **View hierarchy in ~5ms** — up to 188x faster element inspection
 
-`get_source` returns the full UI tree in ~31ms (Free) or ~5ms (Pro). The fastest competitor takes 44ms, most take 250ms+. This makes element inspection practically free for agents.
+`get_source` returns the full UI tree in ~5ms from cache, ~31ms uncached. The fastest competitor takes 44ms, most take 250ms+. This makes element inspection practically free for agents.
 
 > ![killer feat](https://img.shields.io/badge/killer%20feat-%23FFD700?style=flat-square) **Navigate in one call** — find + tap + settle + screenshot in ~380ms
 
@@ -151,38 +150,9 @@ brew uninstall silbercueswift
 brew untap silbercue/silbercue
 ```
 
-## Free vs Pro
+## Free, no license key
 
-SilbercueSwift ships 49 tools for free — build, test, simulate, automate UI, capture logs, and take screenshots. No time limit, no signup.
-
-Pro adds 9 tools and faster internals for teams and power users who need the full picture.
-
-| | Free | Pro |
-|---|---|---|
-| Build, test, sim management | 49 tools | 58 tools |
-| Screenshot | ~316ms | **~15ms (75x faster)** |
-| Structured test results (xcresult) | Yes | Yes |
-| Find element | 31ms | **<1ms** |
-| View hierarchy | 31ms | **~5ms** |
-| Tap (coordinates) | 16ms | **4ms** |
-| Click / type / swipe / double tap / long press / drag & drop | Yes | Yes |
-| Navigate (find + tap + verify) | Yes | Yes |
-| Batch UI automation (run_plan) | Yes | Yes |
-| Alert handling | Single accept/dismiss | + Batch accept_all / dismiss_all |
-| Log capture | Smart + verbose | + App mode, topic filtering |
-| Console capture, git tools | Yes | Yes |
-| Scroll to element | — | SmartScroll |
-| Visual regression | — | Baseline + pixel diff |
-| Multi-device check | — | Dark Mode, Landscape, iPad |
-| Accessibility check | — | Dynamic Type rendering |
-| Localization check | — | Multi-language + RTL |
-| Pinch / zoom | — | Yes |
-
-Pro costs 12 EUR/month. [Get a license on Polar.sh](https://buy.polar.sh/polar_cl_tfgJc6diWXZBODr4AG8nnl1oYPI9rJJCjuoFy0y63lJ), then:
-
-```bash
-silbercueswift activate <YOUR-LICENSE-KEY>
-```
+All 58 tools and all fast paths are free. The former Pro tier was discontinued with v3.6.5: no license key, no signup, no time limit. If you still have a key, you can delete `~/.silbercueswift/license.json`.
 
 ## 58 Tools in 14 Categories
 
@@ -229,16 +199,16 @@ Native input for gestures, WDA for element queries and alerts — no Appium, no 
 | Tool | Description | Latency |
 |---|---|---|
 | `handle_alert` | **Accept, dismiss, or batch-handle system & in-app alerts** | ~200ms |
-| `find_element` / `find_elements` | Find elements by accessibility ID, predicate, class chain. **`scroll: true` auto-scrolls** until the element appears (SmartScroll — 3 fallback strategies) | **31ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **<1ms**) |
+| `find_element` / `find_elements` | Find elements by accessibility ID, predicate, class chain. **`scroll: true` auto-scrolls** until the element appears (SmartScroll — 3 fallback strategies) | **<1ms** |
 | `click_element` | Tap a UI element | **~75ms** |
-| `tap_coordinates` | Coordinate-based tap | **~16ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **~4ms**) |
+| `tap_coordinates` | Coordinate-based tap | **~4ms** |
 | `double_tap` / `long_press` | Double tap or long press at coordinates | **~60ms** / **~1000ms** |
 | `swipe` | Directional swipe | **~250ms** |
-| `pinch` | Zoom in/out | ~400ms <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> |
+| `pinch` | Zoom in/out | ~400ms |
 | `drag_and_drop` | **Drag from source to target** — element-to-element, coordinates, or mixed. Smart defaults for reorderable lists, Kanban boards, sliders | **~1.3s** |
 | `navigate` | **Find + tap + settle + screenshot in 1 call** — saves 3-4 roundtrips | **~380ms** |
 | `type_text` / `get_text` | Type into or read from elements | ~100-300ms |
-| `get_source` | Full view hierarchy (JSON/XML) | **~31ms**<br>(<img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center"> **~5ms**) |
+| `get_source` | Full view hierarchy (JSON/XML) | **~5ms** |
 | `wda_status` / `wda_create_session` | WDA health check & session management | ~50-100ms |
 
 #### handle_alert — the smartest alert handler
@@ -271,7 +241,7 @@ These capabilities go beyond what other iOS MCP servers currently offer.
 
 | Tool | Latency |
 |---|---|
-| `screenshot` | Free: **~316ms** / Pro: **~15ms** |
+| `screenshot` | **~15ms** |
 
 ### Logs (4 tools)
 
@@ -352,13 +322,13 @@ start_log_capture(subsystem: "com.apple.SwiftUI")
 |---|---|
 | `multi_device_check` | Run visual checks across multiple simulators (Dark Mode, Landscape, iPad) — returns layout scores |
 
-### Accessibility (1 tool) <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">
+### Accessibility (1 tool)
 
 | Tool | Description |
 |---|---|
 | `accessibility_check` | Render screens across Dynamic Type content size categories — detects truncation and layout issues |
 
-### Localization (1 tool) <img src="https://img.shields.io/badge/Pro-blueviolet?style=flat-square" align="center">
+### Localization (1 tool)
 
 | Tool | Description |
 |---|---|
@@ -446,23 +416,23 @@ test_coverage(project: "MyApp.xcodeproj", scheme: "MyApp", min_coverage: 80)
 
 Measured on M3 MacBook Pro, iOS 26.4 Simulator. All values are median of 5 runs after 2 warmups.
 
-| Action | iosef | XcodeBuildMCP | Appium-MCP | SS Free | SS Pro |
-|---|---|---|---|---|---|
-| Screenshot | 83ms | 1127ms | 77ms | 316ms | **15ms** |
-| Find element | 50ms | N/A | 76ms | **31ms** | **<1ms** |
-| Tap (coordinates) | 48ms | 235ms | 470ms | **16ms** | **4ms** |
-| Swipe | 262ms | 1284ms | 2685ms | **~250ms** | **~250ms** |
-| View hierarchy | 44ms | 259ms | 938ms | **31ms** | **5ms** |
-| Navigate (1 call) | — | — | — | **~380ms** | **~380ms** |
-| Double tap | — | — | — | **~84ms** | **~60ms** |
-| Drag & drop | — | coords only | — | **~1.3s** | **~1.3s** |
-| Handle alert | — | — | 118ms | **~200ms** | **~200ms** |
-| Handle 3 alerts (batch) | — | — | 3 calls | **~800ms (1 call)** | **~800ms (1 call)** |
-| Scroll to element | — | — | swipe loop | **—** | **Automatic** |
-| Build (clean) | — | 2501ms | — | 3188ms | **1800ms** |
-| Simulator list | 12ms | 567ms | — | **15ms** | **15ms** |
-| Cold start | ~100ms | ~400ms | ~1000ms | **~50ms** | **~50ms** |
-| Binary size | ~5MB | ~4MB | ~200MB | **8.5MB** | **8.5MB** |
+| Action | iosef | XcodeBuildMCP | Appium-MCP | SilbercueSwift |
+|---|---|---|---|---|
+| Screenshot | 83ms | 1127ms | 77ms | **15ms** |
+| Find element | 50ms | N/A | 76ms | **<1ms** |
+| Tap (coordinates) | 48ms | 235ms | 470ms | **4ms** |
+| Swipe | 262ms | 1284ms | 2685ms | **~250ms** |
+| View hierarchy | 44ms | 259ms | 938ms | **5ms** |
+| Navigate (1 call) | — | — | — | **~380ms** |
+| Double tap | — | — | — | **~60ms** |
+| Drag & drop | — | coords only | — | **~1.3s** |
+| Handle alert | — | — | 118ms | **~200ms** |
+| Handle 3 alerts (batch) | — | — | 3 calls | **~800ms (1 call)** |
+| Scroll to element | — | — | swipe loop | **Automatic** |
+| Build (clean) | — | 2501ms | — | **1800ms** |
+| Simulator list | 12ms | 567ms | — | **15ms** |
+| Cold start | ~100ms | ~400ms | ~1000ms | **~50ms** |
+| Binary size | ~5MB | ~4MB | ~200MB | **8.5MB** |
 
 ## Comparison with other MCP servers
 
@@ -491,9 +461,7 @@ No Node.js. No Python. No Appium server. No Selenium. One binary.
 
 ## License
 
-The core binary and all 49 free tools are **MIT licensed** — see [LICENSE](LICENSE). Use them however you want, commercially or otherwise.
-
-Pro tools (9 additional tools + faster internals) require a [paid license](https://buy.polar.sh/polar_cl_tfgJc6diWXZBODr4AG8nnl1oYPI9rJJCjuoFy0y63lJ). The license validation code (`LicenseManager.swift`) is included in the source for transparency — you can see exactly what it checks and when.
+The source code in this repository is **MIT licensed** — see [LICENSE](LICENSE). The released binary also contains a closed-source module (visual regression, multi-device, accessibility and localization checks, fast capture paths). It is free to use, but its source is not published, so a build from this repository has fewer tools.
 
 ## Contributing
 
