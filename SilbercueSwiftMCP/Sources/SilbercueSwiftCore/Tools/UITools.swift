@@ -290,15 +290,6 @@ enum UITools {
             }
 
         case "accept_all":
-            // Pro gate: batch alert handling
-            if !(await LicenseManager.shared.isPro) {
-                return .fail(
-                    "\"accept_all\" is a [PRO] feature.\n"
-                    + "Clears all permission dialogs in one sweep — no more screenshot-find-click loops.\n"
-                    + "Free: action='accept' handles them one by one.\n\n"
-                    + "Level up here → \(LicenseManager.upgradeURL)\n"
-                    + "Then: silbercueswift activate <YOUR-KEY>")
-            }
             do {
                 let result = try await client.handleAllAlerts(accept: true)
                 if result.count == 0 {
@@ -314,15 +305,6 @@ enum UITools {
             }
 
         case "dismiss_all":
-            // Pro gate: batch alert handling
-            if !(await LicenseManager.shared.isPro) {
-                return .fail(
-                    "\"dismiss_all\" is a [PRO] feature.\n"
-                    + "Clears all permission dialogs in one sweep — no more screenshot-find-click loops.\n"
-                    + "Free: action='dismiss' handles them one by one.\n\n"
-                    + "Level up here → \(LicenseManager.upgradeURL)\n"
-                    + "Then: silbercueswift activate <YOUR-KEY>")
-            }
             do {
                 let result = try await client.handleAllAlerts(accept: false)
                 if result.count == 0 {
@@ -423,16 +405,6 @@ enum UITools {
         let scroll = args?["scroll"]?.boolValue ?? false
         let direction = args?["direction"]?.stringValue ?? "auto"
         let maxSwipes = args?["max_swipes"]?.intValue ?? 10
-
-        // Pro gate: scroll:true requires Pro
-        if scroll, !(await LicenseManager.shared.isPro) {
-            return .fail(
-                "\"scroll: true\" is a [PRO] feature.\n"
-                + "SmartScroll finds off-screen elements automatically — no manual swipe loops.\n"
-                + "Free: scroll manually, then find_element without scroll.\n\n"
-                + "Level up here → \(LicenseManager.upgradeURL)\n"
-                + "Then: silbercueswift activate <YOUR-KEY>")
-        }
 
         do {
             let start = CFAbsoluteTimeGetCurrent()
@@ -613,14 +585,6 @@ enum UITools {
         let back = args?["back"]?.boolValue ?? false
         let scroll = args?["scroll"]?.boolValue ?? false
         let settleMs = args?["settle_ms"]?.intValue ?? 300
-
-        // Pro gate: scroll requires Pro (same as find_element)
-        if scroll, !(await LicenseManager.shared.isPro) {
-            return .fail(
-                "navigate with scroll requires [PRO].\n"
-                + "Free: navigate without scroll.\n\n"
-                + "Level up → \(LicenseManager.upgradeURL)")
-        }
 
         let start = CFAbsoluteTimeGetCurrent()
 

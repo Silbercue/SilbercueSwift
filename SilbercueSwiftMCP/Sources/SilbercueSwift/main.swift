@@ -13,36 +13,13 @@ let logger = Logger(label: "com.silbercue.mcp")
 let cliArgs = CommandLine.arguments
 if cliArgs.count >= 2 {
     switch cliArgs[1] {
-    case "activate":
-        guard cliArgs.count >= 3 else {
-            fputs("Usage: silbercueswift activate <LICENSE_KEY>\n", stderr)
-            Foundation.exit(1)
-        }
-        do {
-            let message = try await LicenseManager.shared.activate(key: cliArgs[2])
-            fputs("\(message)\n", stderr)
-            Foundation.exit(0)
-        } catch {
-            fputs("Activation failed: \(error)\n", stderr)
-            Foundation.exit(1)
-        }
-
-    case "deactivate":
-        await LicenseManager.shared.deactivate()
-        fputs("License deactivated. Free tier active.\n", stderr)
-        Foundation.exit(0)
-
     case "status":
-        await LicenseManager.shared.loadOnStartup()
-        let tier = await LicenseManager.shared.tierName
         ToolRegistry.registerFreeTools()
         #if canImport(SilbercueSwiftPro)
-        if await LicenseManager.shared.isPro {
-            SilbercueSwiftPro.register()
-        }
+        SilbercueSwiftPro.register()
         #endif
         let toolCount = ToolRegistry.allTools().count
-        fputs("SilbercueSwift v\(SilbercueSwiftVersion.current) \(tier) — \(toolCount) tools available\n", stderr)
+        fputs("SilbercueSwift v\(SilbercueSwiftVersion.current) — \(toolCount) tools available\n", stderr)
         Foundation.exit(0)
 
     case "version", "--version", "-v":
@@ -54,16 +31,11 @@ if cliArgs.count >= 2 {
     }
 }
 
-// Load license on startup
-await LicenseManager.shared.loadOnStartup()
-
-// Register all Free-tier tools
+// Register all tools
 ToolRegistry.registerFreeTools()
 
 #if canImport(SilbercueSwiftPro)
-if await LicenseManager.shared.isPro {
-    SilbercueSwiftPro.register()
-}
+SilbercueSwiftPro.register()
 #endif
 
 let server = Server(
@@ -72,12 +44,12 @@ let server = Server(
     capabilities: .init(tools: .init(listChanged: true))
 )
 
-// List tools (filtered by license tier)
+// List tools
 await server.withMethodHandler(ListTools.self) { _ in
     .init(tools: ToolRegistry.allTools())
 }
 
-// Dispatch tool calls (with Pro gate)
+// Dispatch tool calls
 await server.withMethodHandler(CallTool.self) { params in
     await ToolRegistry.dispatch(params.name, params.arguments)
 }
