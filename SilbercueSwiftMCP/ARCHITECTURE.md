@@ -9,7 +9,7 @@ SilbercueSwiftCore (public, MIT)     SilbercueSwiftPro (private)
 ├── Shell, SessionState, WDAClient   ├── FramebufferCapture (15ms screenshots)
 ├── AutoDetect, SimStateCache        ├── CoreSimCapture (IOSurface)
 ├── ToolRegistry, ProHooks           ├── VisualTools, MultiDeviceTools
-├── LicenseManager                   ├── AccessibilityTools, LocalizationTools
+├── WDAPortScanner                   ├── AccessibilityTools, LocalizationTools
 ├── BuildTools, SimTools             ├── ProGestureTools, ProTestTools
 ├── ScreenshotTools, UITools (Free)  └── ProRegistration (entry point)
 ├── TestTools (testSim only)
@@ -88,9 +88,7 @@ Change both repos.
 
 ### 4. Free feature with Pro boost
 
-Two patterns available, depending on complexity:
-
-#### Pattern A: ProHooks callback (separate logic in Pro)
+#### ProHooks callback (separate logic in Pro)
 
 Use when Pro has its own implementation (e.g., different algorithm, private API access).
 
@@ -118,42 +116,6 @@ ProHooks.myFeatureHandler = { param in
 
 Existing example: `screenshotHandler` (Free: simctl ~310ms, Pro: IOSurface ~15ms).
 
-#### Pattern B: Inline `isPro` check (simple parameter gate)
-
-Use when Pro just unlocks a parameter or mode — no separate implementation needed.
-
-```swift
-// In the Free tool handler:
-if someProParam {
-    guard await LicenseManager.shared.isPro else {
-        return .fail("Pro feature. Upgrade: \(LicenseManager.upgradeURL)")
-    }
-    // Pro-only code path (small, uses Core infrastructure)
-}
-```
-
-Existing examples: `accept_all`, `dismiss_all`, `scroll:true`, log `app` mode, custom topics.
-
-**When to use which:**
-
-| Situation | Pattern |
-|-----------|---------|
-| Pro has different algorithm or private API | ProHooks callback |
-| Pro just unlocks a parameter/mode, <20 lines | Inline `isPro` check |
-| Pro code would expose proprietary logic | ProHooks callback |
-
-### Inline Pro-Gates (5 spots in Free repo)
-
-These use Core infrastructure (WDAClient, LogCapture) and contain no proprietary algorithm:
-
-| File | Feature | Gate |
-|------|---------|------|
-| UITools.swift:240 | accept_all | `LicenseManager.shared.isPro` |
-| UITools.swift:262 | dismiss_all | `LicenseManager.shared.isPro` |
-| UITools.swift:364 | scroll:true | `LicenseManager.shared.isPro` |
-| LogTools.swift:563 | app mode | `LicenseManager.shared.isPro` |
-| LogTools.swift:617 | custom topics | `LicenseManager.shared.isPro` |
-
 ## Building
 
 ### Free only (public repo)
@@ -170,7 +132,7 @@ Result: Binary with 42 Free tools. `#if canImport(SilbercueSwiftPro)` is false.
 ./SilbercueSwiftMCP/scripts/build-combined.sh
 ```
 
-The script temporarily injects `SilbercueSwiftPro` as a dependency into `Package.swift`, builds a release binary, then restores the original. The binary contains all 55 tools (13 gated by `LicenseManager.isPro`).
+The script temporarily injects `SilbercueSwiftPro` as a dependency into `Package.swift`, builds a release binary, then restores the original. The binary contains all 55 tools.
 
 Optional argument for custom Pro repo path:
 ```bash
@@ -215,15 +177,11 @@ gh release create v3.1.0 silbercueswift-v3.1.0-macos-arm64.tar.gz --generate-not
 
 ## Distribution
 
-Users install a single pre-built binary via Homebrew. The binary contains both Free and Pro code. Pro tools are gated at runtime by `LicenseManager`.
+Users install a single pre-built binary via Homebrew. It contains both packages, and all tools are always available. The license check was removed in v3.6.5: "Pro" now only names the closed-source package, not a paid tier.
 
 ```
-brew tap silbercue/silbercue
-brew install silbercueswift          # 55 tools, 42 active
-silbercueswift activate <KEY>        # 55 tools active
+brew install silbercue/silbercue/silbercueswift
 ```
-
-Free users never see Pro tool names in `tools/list` — they only appear after activation.
 
 ### How `#if canImport` works in this setup
 
@@ -231,4 +189,4 @@ Free users never see Pro tool names in `tools/list` — they only appear after a
 - **true** in the combined binary (built via `build-combined.sh` or CI)
 - **false** when building from the public repo alone (`swift build` without Pro)
 
-When true, `main.swift` calls `SilbercueSwiftPro.register()` if `LicenseManager.isPro` is also true at runtime. This double gate ensures Pro tools require both compilation AND a valid license.
+When true, `main.swift` calls `SilbercueSwiftPro.register()` at startup.
