@@ -347,29 +347,9 @@ public actor WDAClient {
         deployTask = nil
         await cleanupWDAProcesses(simulator: simulator)
 
-        // Find SilbercueWDA project — check env var first, then common relative location
-        let projectDir: String
-        if let envDir = ProcessInfo.processInfo.environment["SILBERCUEWDA_DIR"],
-           FileManager.default.fileExists(atPath: envDir + "/SilbercueWDA.xcodeproj") {
-            projectDir = envDir
-        } else {
-            // Try relative to this binary's known repo layout: <repo>/SilbercueWDA
-            var candidates = [
-                FileManager.default.currentDirectoryPath + "/SilbercueWDA",
-                FileManager.default.currentDirectoryPath + "/../SilbercueWDA",
-            ]
-            // Homebrew: binary in <prefix>/bin, WDA in <prefix>/share/silbercueswift/SilbercueWDA
-            if let binaryPath = ProcessInfo.processInfo.arguments.first {
-                let binDir = URL(fileURLWithPath: binaryPath).deletingLastPathComponent().path
-                let prefix = URL(fileURLWithPath: binDir).deletingLastPathComponent().path
-                candidates.append(prefix + "/share/silbercueswift/SilbercueWDA")
-            }
-            guard let found = candidates.first(where: {
-                FileManager.default.fileExists(atPath: $0 + "/SilbercueWDA.xcodeproj")
-            }) else {
-                return false
-            }
-            projectDir = found
+        guard let projectDir = Self.findProjectDir() else {
+            Log.warn("deploySilbercueWDA: SilbercueWDA project not found next to the installation")
+            return false
         }
 
         // Resolve UDID for xcodebuild destination
@@ -434,6 +414,27 @@ public actor WDAClient {
         return false
     }
 
+
+    /// Locate the SilbercueWDA project that ships with this installation.
+    /// Never looks in the working directory: that is usually the user's current repo, and
+    /// building a project found there would run code from an untrusted checkout.
+    /// Development checkouts are used via SILBERCUEWDA_DIR.
+    static func findProjectDir(
+        executable: URL? = Bundle.main.executableURL,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> String? {
+        var candidates: [String] = []
+        if let dir = environment["SILBERCUEWDA_DIR"], dir.hasPrefix("/") { candidates.append(dir) }
+        if let executable {
+            // Homebrew links bin/ into the Cellar. The link survives upgrades, its target doesn't.
+            for binary in [executable, executable.resolvingSymlinksInPath()] {
+                let binDir = binary.deletingLastPathComponent()
+                candidates.append(binDir.deletingLastPathComponent().path + "/share/silbercueswift/SilbercueWDA")
+                candidates.append(binDir.path + "/SilbercueWDA")  // MCPB bundle and release tarball
+            }
+        }
+        return candidates.first { FileManager.default.fileExists(atPath: $0 + "/SilbercueWDA.xcodeproj") }
+    }
 
     /// Find the xctestrun file in DerivedData/Build/Products.
     private func findXctestrun(derivedData: String) async -> String? {

@@ -360,3 +360,43 @@ struct WDAPortOwnershipTests {
         #expect(WDAPortScanner.simulatorUDID(inPath: "/usr/bin/python3") == nil)
     }
 }
+
+// MARK: - WDA Project Lookup
+
+@Suite("WDA project lookup")
+struct WDAProjectLookupTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("wda-lookup-\(UUID().uuidString)")
+
+    private func makeProject(_ path: String) throws -> String {
+        let dir = root.appendingPathComponent(path + "/SilbercueWDA")
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("SilbercueWDA.xcodeproj"), withIntermediateDirectories: true)
+        return dir.path
+    }
+
+    @Test("Homebrew and bundle layouts are found relative to the binary")
+    func installedLayouts() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let brew = try makeProject("brew/share/silbercueswift")
+        let bundle = try makeProject("bundle/server")
+        let brewBinary = root.appendingPathComponent("brew/bin/SilbercueSwift")
+        let bundleBinary = root.appendingPathComponent("bundle/server/SilbercueSwift")
+        #expect(WDAClient.findProjectDir(executable: brewBinary, environment: [:]) == brew)
+        #expect(WDAClient.findProjectDir(executable: bundleBinary, environment: [:]) == bundle)
+    }
+
+    @Test("Only an absolute SILBERCUEWDA_DIR is accepted")
+    func environmentOverride() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dev = try makeProject("dev")
+        #expect(WDAClient.findProjectDir(executable: nil, environment: ["SILBERCUEWDA_DIR": dev]) == dev)
+        // The repo root contains SilbercueWDA, a relative path must not resolve against it
+        #expect(WDAClient.findProjectDir(executable: nil, environment: ["SILBERCUEWDA_DIR": "../SilbercueWDA"]) == nil)
+    }
+
+    @Test("Nothing is found without an installation")
+    func noFallback() {
+        let binary = root.appendingPathComponent("elsewhere/bin/SilbercueSwift")
+        #expect(WDAClient.findProjectDir(executable: binary, environment: [:]) == nil)
+    }
+}
