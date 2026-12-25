@@ -63,9 +63,7 @@ final class PrivateFrameworkBridge: @unchecked Sendable {
         developerDir = Self.resolveXcodeDeveloperDir()
 
         // 1. SimulatorKit — IndigoHID symbols + SimDeviceLegacyHIDClient
-        let simKitPath = developerDir
-            + "/Library/PrivateFrameworks/SimulatorKit.framework/SimulatorKit"
-        let simKit = dlopen(simKitPath, RTLD_LAZY)
+        let simKit = SimulatorKitLoader.open(developerDir: developerDir)
         simulatorKit = simKit
 
         if let h = simKit, let sym = dlsym(h, "IndigoHIDMessageForMouseNSEvent") {
@@ -190,6 +188,18 @@ final class PrivateFrameworkBridge: @unchecked Sendable {
             }
         } catch {}
         return "/Applications/Xcode.app/Contents/Developer"
+    }
+}
+
+// MARK: - SimulatorKit location
+
+/// SimulatorKit moved from Developer/Library/PrivateFrameworks to Contents/SharedFrameworks
+/// (seen in Xcode 27.3). Tries both locations.
+public enum SimulatorKitLoader {
+    public static func open(developerDir: String) -> UnsafeMutableRawPointer? {
+        let binary = "/SimulatorKit.framework/SimulatorKit"
+        return dlopen(developerDir + "/Library/PrivateFrameworks" + binary, RTLD_LAZY)
+            ?? dlopen(developerDir + "/../SharedFrameworks" + binary, RTLD_LAZY)
     }
 }
 

@@ -293,3 +293,70 @@ struct WDARunnerLaunchEnvironmentTests {
         #expect(FileManager.default.fileExists(atPath: frameworks + "/XCTest.framework"))
     }
 }
+
+// MARK: - Port Ownership
+
+@Suite("WDA port ownership")
+struct WDAPortOwnershipTests {
+    private let simA = "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+    private let simB = "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"
+
+    private func manager(_ listeners: [UInt16: String?]) -> WDAClientManager {
+        let map = listeners.mapValues { WDAPortScanner.Listener(pid: 1, udid: $0) }
+        return WDAClientManager(scanPorts: { map })
+    }
+
+    @Test("Port of another simulator's runner is never used")
+    func skipsForeignRunner() async throws {
+        let manager = manager([8100: simB])
+        let client = await manager.clientOrCreate(for: simA)
+        #expect(await client.port == 8100, "Assigned before anything was checked")
+        let claim = try #require(await manager.claimPort(for: simA))
+        #expect(claim.port == 8101)
+        #expect(claim.hasRunner == false)
+        #expect(await manager.port(for: simA) == 8101)
+    }
+
+    @Test("Existing runner of the same simulator is reused on whatever port it runs")
+    func findsOwnRunner() async throws {
+        let manager = manager([8100: simB, 8104: simA])
+        let claim = try #require(await manager.claimPort(for: simA.lowercased()))
+        #expect(claim.port == 8104)
+        #expect(claim.hasRunner)
+    }
+
+    @Test("Ports used by unrelated programs are skipped")
+    func skipsUnrelatedProgram() async throws {
+        let claim = try #require(await manager([8100: nil]).claimPort(for: simA))
+        #expect(claim.port == 8101)
+        #expect(claim.hasRunner == false)
+    }
+
+    @Test("Two simulators without a runner get different ports")
+    func distinctPorts() async throws {
+        let manager = manager([:])
+        let a = try #require(await manager.claimPort(for: simA))
+        let b = try #require(await manager.claimPort(for: simB))
+        #expect(a.port != b.port)
+    }
+
+    @Test("No claim when every port is taken")
+    func exhausted() async {
+        let all = Dictionary(uniqueKeysWithValues: WDAPortScanner.portRange.map { ($0, Optional(simB)) })
+        #expect(await manager(all).claimPort(for: simA) == nil)
+    }
+
+    @Test("A client without own runner refuses to talk to a foreign one")
+    func clientStaysAwayFromForeignRunner() async {
+        let client = await manager([8100: simB]).clientOrCreate(for: simA)
+        #expect(await client.isHealthy() == false)
+    }
+
+    @Test("Simulator UDID is read from the runner's path")
+    func udidFromPath() {
+        let base = "/Users/x/Library/Developer/CoreSimulator/Devices/"
+        #expect(WDAPortScanner.simulatorUDID(inPath: base + simA.lowercased() + "/data/R.app/R") == simA)
+        #expect(WDAPortScanner.simulatorUDID(inPath: base + "kaputt") == nil)
+        #expect(WDAPortScanner.simulatorUDID(inPath: "/usr/bin/python3") == nil)
+    }
+}

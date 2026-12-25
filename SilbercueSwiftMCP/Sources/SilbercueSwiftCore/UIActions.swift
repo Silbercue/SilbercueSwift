@@ -150,6 +150,18 @@ public enum UIActions {
         try await client.click(elementId: elementId)
     }
 
+    /// Center of an element on the session's simulator, for AXP-cached and WDA elements.
+    public static func elementCenter(_ elementId: String) async throws -> (x: Int, y: Int) {
+        if elementId.hasPrefix("axp-") {
+            guard let cached = AXPElementCache.lookup(elementId) else {
+                throw UIActionError.axpElementExpired(elementId)
+            }
+            return (cached.centerX, cached.centerY)
+        }
+        let rect = try await SessionState.shared.wdaClient().getElementRect(elementId: elementId)
+        return (rect.centerX, rect.centerY)
+    }
+
     /// Tap at specific x,y coordinates.
     /// IndigoHID: ~32ms. WDA fallback: ~547ms.
     /// Falls back to WDA on HID failure (e.g. stale Mach port after app reinstall).

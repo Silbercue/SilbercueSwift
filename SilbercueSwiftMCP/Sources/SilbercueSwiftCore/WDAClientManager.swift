@@ -15,7 +15,16 @@ public actor WDAClientManager {
     private var portAssignments: [String: UInt16] = [:]
 
     /// Port pool: 8100-8109 (max 10 parallel simulators).
-    private let portRange: ClosedRange<UInt16> = 8100...8109
+    private let portRange = WDAPortScanner.portRange
+
+    /// Looks up which simulator owns which port right now. Injectable for tests.
+    private let scanPorts: @Sendable () -> [UInt16: WDAPortScanner.Listener]
+
+    public init(
+        scanPorts: @escaping @Sendable () -> [UInt16: WDAPortScanner.Listener] = { WDAPortScanner.scan() }
+    ) {
+        self.scanPorts = scanPorts
+    }
 
     // MARK: - Client Lookup
 
@@ -30,7 +39,9 @@ public actor WDAClientManager {
             return existing.client
         }
         let port = assignPort(for: udid)
-        let client = WDAClient(port: port, udid: udid)
+        let client = WDAClient(port: port, udid: udid) { [weak self] in
+            await self?.claimPort(for: udid)
+        }
         clients[udid] = (client, port)
         return client
     }
@@ -75,6 +86,27 @@ public actor WDAClientManager {
     }
 
     // MARK: - Port Leasing
+
+    /// Find the port to use for a simulator, based on what is really listening.
+    /// Every MCP server process hands out ports on its own, so an assigned port may be served
+    /// by another simulator's runner. Reuses a runner of this simulator if there is one
+    /// (`hasRunner`), otherwise reserves a free port. Returns nil if all ports are taken.
+    func claimPort(for udid: String) -> (port: UInt16, hasRunner: Bool)? {
+        let listeners = scanPorts()
+        let own = listeners.filter { $0.value.udid == udid.uppercased() }.keys.min()
+
+        let reserved = portAssignments.filter { $0.key != udid }.values
+        let taken = Set(listeners.keys).union(reserved)
+        let current = portAssignments[udid].flatMap { taken.contains($0) ? nil : $0 }
+
+        guard let port = own ?? current ?? portRange.first(where: { !taken.contains($0) }) else {
+            Log.warn("WDAClientManager: no free port in \(portRange) for \(udid.prefix(8))…")
+            return nil
+        }
+        portAssignments[udid] = port
+        if let client = clients[udid]?.client { clients[udid] = (client, port) }
+        return (port, own != nil)
+    }
 
     /// Assign a port to a UDID. Sticky: reuses previously assigned port.
     private func assignPort(for udid: String) -> UInt16 {

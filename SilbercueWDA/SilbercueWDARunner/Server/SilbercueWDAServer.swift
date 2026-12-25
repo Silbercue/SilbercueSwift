@@ -18,6 +18,8 @@ final class SilbercueWDAServer: @unchecked Sendable {
     // Cached device info (set once at start, never changes during runtime)
     private var cachedIOSVersion = "unknown"
     private var cachedSimulatorName = "unknown"
+    /// Set by CoreSimulator, nil on a real device.
+    let simulatorUDID = ProcessInfo.processInfo.environment["SIMULATOR_UDID"]
     private var cachedDeviceModel = "unknown"
 
     // Health state (Story 4.1-4.3)
@@ -162,6 +164,12 @@ private struct Router: HTTPHandler {
         let pathOnly = rawPath.split(separator: "?").first.map(String.init) ?? rawPath
         let parts = pathOnly.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
 
+        // Several MCP servers share the port range. Refuse commands meant for another simulator.
+        if let wanted = request.headers[HTTPHeader("X-Simulator-UDID")], let own = wda.simulatorUDID,
+           wanted.uppercased() != own.uppercased() {
+            return wda.errorResponse(421, "WRONG_SIMULATOR", "This runner serves \(own), not \(wanted)")
+        }
+
         wda.beginCommand()
         defer { wda.endCommand() }
 
@@ -289,6 +297,7 @@ extension SilbercueWDAServer {
             "iosVersion": cachedIOSVersion,
             "xcodeVersion": xcodeVersion,
             "simulatorName": cachedSimulatorName,
+            "simulatorUDID": simulatorUDID ?? "unknown",
             "deviceModel": cachedDeviceModel,
             "serverVersion": version,
             "uptime": uptime,

@@ -31,10 +31,14 @@ public actor WDAClient {
     public static let shared = WDAClient()
 
     private var baseURL: String
-    /// Port this client listens on (used for cleanup and deploy).
-    public let port: UInt16
+    /// Port of this simulator's runner (used for cleanup and deploy). Changes if the runner moves.
+    public private(set) var port: UInt16
     /// UDID of the simulator this client is bound to. Nil for legacy singleton.
     public let udid: String?
+    /// Asks the manager for the port of this simulator's runner. Nil for the legacy singleton.
+    private let claimPort: (@Sendable () async -> (port: UInt16, hasRunner: Bool)?)?
+    /// True once the runner on `port` is known to belong to this simulator. Reset on any failure.
+    private var portVerified = false
     private var sessionId: String?
     private var knownSessionIds: [String] = []  // Track all created sessions
 
@@ -56,9 +60,13 @@ public actor WDAClient {
     private let healthCheckTimeout: TimeInterval = 2
 
     /// Create a WDAClient for a specific port and simulator UDID. Used by WDAClientManager for multi-sim.
-    public init(port: UInt16, udid: String) {
+    public init(
+        port: UInt16, udid: String,
+        claimPort: (@Sendable () async -> (port: UInt16, hasRunner: Bool)?)? = nil
+    ) {
         self.port = port
         self.udid = udid
+        self.claimPort = claimPort
         self.baseURL = "http://localhost:\(port)"
     }
 
@@ -66,6 +74,7 @@ public actor WDAClient {
     private init() {
         self.port = 8100
         self.udid = nil
+        self.claimPort = nil
         self.baseURL = ProcessInfo.processInfo.environment["WDA_BASE_URL"] ?? "http://localhost:8100"
     }
 
@@ -84,9 +93,47 @@ public actor WDAClient {
         self.fallbackInfo = nil
     }
 
+    // MARK: - Port Ownership
+
+    /// Make sure `port` is served by this simulator's runner, never by another simulator's.
+    /// Skipped for custom URLs (wda_url), where the caller decides who answers.
+    private func bindToOwnRunner() async throws {
+        guard let claimPort, !portVerified, baseURL == "http://localhost:\(port)" else { return }
+        guard let claim = await claimPort() else { throw WDAError.wdaNotResponding }
+        if claim.port != port {
+            Log.warn("WDA for \(udid?.prefix(8) ?? "?")… is on port \(claim.port), not \(port)")
+            port = claim.port
+            baseURL = "http://localhost:\(claim.port)"
+            sessionId = nil
+            knownSessionIds.removeAll()
+        }
+        guard claim.hasRunner else { throw WDAError.wdaNotResponding }
+        portVerified = true
+    }
+
     // MARK: - HTTP Helpers
 
     private func request(
+        method: String,
+        path: String,
+        body: [String: Any]? = nil,
+        timeout: TimeInterval? = nil
+    ) async throws -> (Data, Int) {
+        try await bindToOwnRunner()
+        do {
+            let result = try await send(method: method, path: path, body: body, timeout: timeout)
+            // 421: another simulator's runner took over the port and refused the command.
+            guard result.1 == 421, claimPort != nil else { return result }
+        } catch {
+            portVerified = false
+            throw error
+        }
+        portVerified = false
+        try await bindToOwnRunner()
+        return try await send(method: method, path: path, body: body, timeout: timeout)
+    }
+
+    private func send(
         method: String,
         path: String,
         body: [String: Any]? = nil,
@@ -101,6 +148,9 @@ public actor WDAClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = effectiveTimeout
+        if let udid, claimPort != nil, baseURL == "http://localhost:\(port)" {
+            req.setValue(udid, forHTTPHeaderField: "X-Simulator-UDID")
+        }
 
         if let body = body {
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -214,22 +264,49 @@ public actor WDAClient {
         return env
     }
 
-    /// Kill the process listening on the given port to prevent binding conflicts.
-    /// LISTEN only: a plain port match also returns connected clients, i.e. this MCP server itself.
+    /// Kill this simulator's runner if it still holds the port.
+    /// Never touches other simulators' runners or unrelated programs on that port.
     private func cleanupPort(_ port: UInt16) async {
-        if let result = try? await Shell.run("/usr/bin/lsof", arguments: ["-ti", "tcp:\(port)", "-sTCP:LISTEN"], timeout: 5),
-           result.succeeded, !result.stdout.isEmpty {
-            for pidStr in result.stdout.split(separator: "\n") {
-                if let pid = Int32(pidStr.trimmingCharacters(in: .whitespaces)) {
-                    kill(pid, SIGKILL)
-                }
+        guard let listener = WDAPortScanner.scan()[port], let owner = listener.udid,
+              udid == nil || owner == udid?.uppercased() else { return }
+        kill(listener.pid, SIGKILL)
+        try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s for port release
+    }
+
+    /// Lock shared by all MCP server processes. Released by closing the descriptor, or by the
+    /// system if the process dies. Gives up after 2 minutes, the deploy then runs unlocked.
+    private static func acquireDeployLock() async -> Int32? {
+        let directory = NSHomeDirectory() + "/Library/Developer/Xcode/DerivedData"
+        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        let fd = open(directory + "/SilbercueWDA-deploy.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return nil }
+        for _ in 0..<600 {
+            if flock(fd, LOCK_EX | LOCK_NB) == 0 { return fd }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        Log.warn("deploySilbercueWDA: another deploy holds the lock for 2 minutes, continuing without it")
+        close(fd)
+        return nil
+    }
+
+    /// Stop the xcodebuild that hosted this simulator's previous runner, no matter which MCP
+    /// server started it. After its runner dies it lingers for up to a minute and then
+    /// terminates whatever runner is on the simulator, including a freshly deployed one.
+    private func stopPreviousXcodebuild(simulator: String) async {
+        let pattern = "xcodebuild test-without-building .*SilbercueWDA.* id=\(simulator)"
+        for signal in ["-TERM", "-KILL"] {
+            let _ = try? await Shell.run("/usr/bin/pkill", arguments: [signal, "-f", pattern], timeout: 5)
+            for _ in 0..<10 {
+                let alive = try? await Shell.run("/usr/bin/pgrep", arguments: ["-f", pattern], timeout: 5)
+                if alive?.succeeded != true { return }  // pgrep exits 1 when nothing matches
+                try? await Task.sleep(nanoseconds: 200_000_000)
             }
-            try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s for port release
         }
     }
 
-    /// Kill any WDA process on port 8100 and terminate known runners.
+    /// Terminate known runners on the simulator and free its port.
     private func cleanupWDAProcesses(simulator: String) async {
+        await stopPreviousXcodebuild(simulator: simulator)
         let _ = try? await Shell.xcrun(timeout: 5, "simctl", "terminate", simulator, WDABackend.silbercueWDA.bundleId)
         let _ = try? await Shell.xcrun(timeout: 5, "simctl", "terminate", simulator, WDABackend.originalWDA.bundleId)
         await cleanupPort(port)
@@ -258,6 +335,12 @@ public actor WDAClient {
 
         isDeploying = true
         defer { isDeploying = false }
+
+        // Deploys share one build folder and pick the first free port, so only one MCP server
+        // may deploy at a time. Another one may have started our runner while we waited.
+        let lock = await Self.acquireDeployLock()
+        defer { if let lock { close(lock) } }
+        if await isHealthy() { return true }
 
         // H2 fix: Kill lingering processes before deploy (not just Task.cancel)
         deployTask?.cancel()
