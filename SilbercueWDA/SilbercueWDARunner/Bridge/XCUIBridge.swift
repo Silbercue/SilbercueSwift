@@ -738,9 +738,17 @@ final class XCUIBridge {
         let endCoord = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: targetX, dy: targetY))
 
-        let vel: XCUIGestureVelocity = velocity.map { XCUIGestureVelocity(CGFloat($0)) } ?? .slow
+        let vel = Self.dragVelocity(velocity, fallback: .slow)
         startCoord.press(forDuration: pressDuration, thenDragTo: endCoord,
                          withVelocity: vel, thenHoldForDuration: holdDuration)
+    }
+
+    /// XCTest asserts on a velocity that is not positive (NSInternalInconsistencyException in
+    /// XCUIPixelsPerSecondForDragGestureVelocity). That exception unwinds through the Swift
+    /// MainActor job and aborts the whole runner, so only finite, positive values pass.
+    nonisolated static func dragVelocity(_ value: Double?, fallback: XCUIGestureVelocity) -> XCUIGestureVelocity {
+        guard let value, value.isFinite, value > 0 else { return fallback }
+        return XCUIGestureVelocity(CGFloat(value))
     }
 
     /// Serial queue for tap synthesis — only one gesture at a time.
@@ -1194,14 +1202,14 @@ final class XCUIBridge {
             let pressSec = Double(totalPauseDuration) / 1000.0
             startCoord.press(forDuration: pressSec, thenDragTo: endCoord,
                              withVelocity: .slow, thenHoldForDuration: 0.3)
-        } else if hasMoveAfterDown, let up = upPos, let down = downPos {
+        } else if hasMoveAfterDown, let up = upPos, let down = downPos,
+                  hypot(up.x - down.x, up.y - down.y) >= 1 {
             // Swipe: pointerDown → pointerMove(with movement) → pointerUp
             let endCoord = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: up.x, dy: up.y))
             let duration = Double(max(moveDuration, 100)) / 1000.0
-            startCoord.press(forDuration: 0, thenDragTo: endCoord, withVelocity: .init(CGFloat(
-                hypot(up.x - down.x, up.y - down.y) / duration
-            )), thenHoldForDuration: 0)
+            let vel = Self.dragVelocity(hypot(up.x - down.x, up.y - down.y) / duration, fallback: .fast)
+            startCoord.press(forDuration: 0, thenDragTo: endCoord, withVelocity: vel, thenHoldForDuration: 0)
         } else if totalPauseDuration > 300 {
             // Long-press: pointerDown → pause(>300ms) → pointerUp (no movement)
             let duration = Double(totalPauseDuration) / 1000.0
@@ -1243,7 +1251,8 @@ final class XCUIBridge {
         let startDist = hypot(finger1Start.x - finger2Start.x, finger1Start.y - finger2Start.y)
         let endDist = hypot(finger1End.x - finger2End.x, finger1End.y - finger2End.y)
 
-        if startDist < 1 { return } // avoid division by zero
+        // avoid division by zero; XCTest also asserts on a scale of 0 (fingers ending on one spot)
+        if startDist < 1 || endDist < 1 { return }
         let scale = endDist / startDist
 
         // Extract movement duration from W3C actions to calculate velocity
