@@ -13,7 +13,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/silbercue/SilbercueSwift/releases/download/v3.6.6/silbercueswift-v3.6.6.mcpb",
-      "fileSha256": "a686b5997bad6fce81cef5a2658dbd019886363bc00be93ea73bcc7aaf97f89a",
+      "fileSha256": "68cf17b96d080d558f9b49ba33c80d9971d65d2789434e1a6799523e042cc7bc",
       "transport": {
         "type": "stdio"
       }
