@@ -4,7 +4,7 @@ import MCP
 // MARK: - Version (single source of truth — update on each release)
 
 public enum SilbercueSwiftVersion {
-    public static let current = "3.6.5"
+    public static let current = "3.6.6"
 }
 
 // MARK: - Debug Logging (stderr, safe for MCP stdio transport)
