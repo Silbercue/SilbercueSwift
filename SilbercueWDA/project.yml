@@ -46,5 +46,7 @@ schemes:
       targets:
         SilbercueWDARunner: [testing]
     test:
+      # The runner is one endless test: automatic screen recording would grow by gigabytes per day.
+      captureScreenshotsAutomatically: false
       targets:
         - SilbercueWDARunner

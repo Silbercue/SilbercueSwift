@@ -394,6 +394,23 @@ struct WDAProjectLookupTests {
         #expect(WDAClient.findProjectDir(executable: nil, environment: ["SILBERCUEWDA_DIR": "../SilbercueWDA"]) == nil)
     }
 
+    @Test("The newest xctestrun wins and older ones are removed")
+    func newestXctestrun() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let products = root.appendingPathComponent("Build/Products")
+        try FileManager.default.createDirectory(at: products, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for (name, age) in [("a27.0", 100.0), ("b27.3", 1.0), ("c26.5", 200.0)] {
+            let file = products.appendingPathComponent(name + ".xctestrun")
+            try Data().write(to: file)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: file.path)
+        }
+        let found = try #require(WDAClient.findXctestrun(derivedData: root.path))
+        #expect(found.hasSuffix("/b27.3.xctestrun"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: products.path) == ["b27.3.xctestrun"])
+    }
+
     @Test("Nothing is found without an installation")
     func noFallback() {
         let binary = root.appendingPathComponent("elsewhere/bin/SilbercueSwift")

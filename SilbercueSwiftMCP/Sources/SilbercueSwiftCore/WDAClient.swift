@@ -382,15 +382,22 @@ public actor WDAClient {
         }
 
         // Step 2: Find xctestrun file and start test-without-building
-        let xctestrun = await findXctestrun(derivedData: derivedData)
+        let xctestrun = Self.findXctestrun(derivedData: derivedData)
         guard let xctestrun else {
             Log.warn("deploySilbercueWDA: no xctestrun file found in \(derivedData)")
             return false
         }
 
+        // Without a fixed path xcodebuild leaves a new DerivedData folder with a result bundle
+        // behind on every start. One folder per simulator, replaced on each deploy, keeps only
+        // the latest log. The previous xcodebuild was stopped in cleanupWDAProcesses.
+        let runData = Self.runDataPath(udid: udid)
+        try? FileManager.default.removeItem(atPath: runData)
+
         let testArgs = [
             "xcodebuild", "test-without-building",
             "-xctestrun", xctestrun,
+            "-derivedDataPath", runData,
             "-destination", "id=\(udid)",
         ]
         // SilbercueWDATest reads USE_PORT. xcodebuild only forwards variables prefixed with
@@ -436,16 +443,24 @@ public actor WDAClient {
         return candidates.first { FileManager.default.fileExists(atPath: $0 + "/SilbercueWDA.xcodeproj") }
     }
 
-    /// Find the xctestrun file in DerivedData/Build/Products.
-    private func findXctestrun(derivedData: String) async -> String? {
-        let productsDir = derivedData + "/Build/Products"
-        if let result = try? await Shell.run("/usr/bin/find", arguments: [
-            productsDir, "-maxdepth", "1", "-name", "*.xctestrun", "-type", "f",
-        ], timeout: 5), result.succeeded {
-            let files = result.stdout.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-            return files.first
+    /// Folder for the logs of the runner on one simulator.
+    static func runDataPath(udid: String, home: String = NSHomeDirectory()) -> String {
+        home + "/Library/Developer/Xcode/DerivedData/SilbercueWDA-runs/" + udid
+    }
+
+    /// Newest xctestrun file in DerivedData/Build/Products. Its name contains the SDK version,
+    /// so files from before an Xcode update stay behind with outdated settings. They are removed.
+    static func findXctestrun(derivedData: String) -> String? {
+        let products = URL(fileURLWithPath: derivedData + "/Build/Products")
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: products, includingPropertiesForKeys: [.contentModificationDateKey]
+        )) ?? []
+        func modified(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
         }
-        return nil
+        let sorted = files.filter { $0.pathExtension == "xctestrun" }.sorted { modified($0) > modified($1) }
+        for outdated in sorted.dropFirst() { try? FileManager.default.removeItem(at: outdated) }
+        return sorted.first?.path
     }
 
     /// Resolve simulator identifier to actual UDID.
